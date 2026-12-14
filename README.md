@@ -14,10 +14,10 @@
 
 Проект состоит из:
 
-- `befunge.py` — интерпретатор и CLI-интерфейс;
-- `tests/test_befunge.py` — тесты интерпретатора;
-- `tests/test_cli.py` — тесты командной строки;
-- `requirements-dev.txt` — зависимости для тестов.
+- `befunge.py` - интерпретатор;
+- `tests/test_befunge.py` - тесты интерпретатора;
+- `tests/test_cli.py` - тесты командной строки;
+- `requirements-dev.txt` - зависимости для тестов.
 
 ## Требования
 
