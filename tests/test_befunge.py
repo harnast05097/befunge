@@ -96,6 +96,10 @@ def test_integer_and_character_input_share_stdin():
     assert machine.stack == [12]
 
 
+def test_integer_input_leaves_immediately_following_character_unread():
+    assert run_program("&~.@", "12Z")[0] == "90 "
+
+
 def test_eof_character_input_pushes_minus_one():
     assert run_program("~.@")[0] == "-1 "
 

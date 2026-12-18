@@ -8,6 +8,12 @@ from typing import Optional, TextIO
 
 W, H = 80, 25
 DIRS = ((1, 0), (-1, 0), (0, -1), (0, 1))
+DIRECTION_COMMANDS = {
+    (1, 0): ">",
+    (-1, 0): "<",
+    (0, -1): "^",
+    (0, 1): "v",
+}
 
 
 class Reader:
@@ -27,7 +33,14 @@ class Reader:
         if not c:
             return 0
         tok = [c]
-        while (c := self.stream.read(1)) and not c.isspace():
+        if c in "+-":
+            c = self.stream.read(1)
+            if not c or not c.isdigit():
+                raise ValueError(f"invalid integer input: {''.join(tok)!r}")
+            tok.append(c)
+        elif not c.isdigit():
+            raise ValueError(f"invalid integer input: {''.join(tok)!r}")
+        while (c := self.stream.read(1)) and c.isdigit():
             tok.append(c)
         if c:
             self.buf = c
@@ -66,11 +79,21 @@ class Befunge:
             [list(line.ljust(W)) for line in lines]
             + [[" "] * W for _ in range(H - len(lines))]
         )
+        self._initial_field = [row.copy() for row in self.field]
         self.stdin = Reader(stdin if stdin is not None else sys.stdin)
         self.stdout = stdout if stdout is not None else sys.stdout
         self.stderr = stderr if stderr is not None else sys.stderr
         self.rng = rng if rng is not None else random.Random()
+        self._initial_rng_state = self.rng.getstate()
         self.stack: list[int] = []
+        self.x = self.y = 0
+        self.dx, self.dy = 1, 0
+        self.string_mode = self.halted = False
+
+    def reset(self) -> None:
+        self.field = [row.copy() for row in self._initial_field]
+        self.rng.setstate(self._initial_rng_state)
+        self.stack.clear()
         self.x = self.y = 0
         self.dx, self.dy = 1, 0
         self.string_mode = self.halted = False
@@ -142,8 +165,10 @@ class Befunge:
             self.pop()
         elif op == ".":
             self.stdout.write(f"{self.pop()} ")
+            self.stdout.flush()
         elif op == ",":
             self.stdout.write(chr(self.pop() & 0xFF))
+            self.stdout.flush()
         elif op == "#":
             self.move()
         elif op == "g":
@@ -173,12 +198,102 @@ class Befunge:
             steps += 1
 
 
+def run_debugger(vm: Befunge, command_input: TextIO) -> None:
+    breakpoint: Optional[tuple[int, int]] = None
+    steps = 0
+    while not vm.halted:
+        op = vm.field[vm.y][vm.x]
+        if vm.string_mode and op != '"':
+            operation = f"push char {ord(op)} ({op})"
+        elif op == " ":
+            operation = "no-op"
+        else:
+            operation = op
+        status = (
+            ("Step", steps),
+            ("Position", f"({vm.x}, {vm.y})"),
+            ("Direction", DIRECTION_COMMANDS[(vm.dx, vm.dy)]),
+            ("Instruction", operation),
+            ("Stack", vm.stack),
+            ("String mode", vm.string_mode),
+            ("Breakpoint", breakpoint),
+        )
+        vm.stderr.write(
+            "\n" + "\n".join(f"{label:<12}: {value}" for label, value in status)
+            + "\nCommands: s = step, c = continue, r = reset\n"
+            "          b x y = set breakpoint, b off = remove, q = quit\n"
+            "> "
+        )
+        vm.stderr.flush()
+        line = command_input.readline()
+        if not line:
+            raise RuntimeError("debugger input closed")
+        args = line.strip().lower().split()
+        if not args:
+            continue
+        command = args[0]
+
+        if command in {"s", "step"}:
+            vm.step()
+            steps += 1
+        elif command in {"c", "continue"}:
+            while not vm.halted:
+                if breakpoint == (vm.x, vm.y):
+                    vm.stderr.write("Stopped at breakpoint.\n")
+                    break
+                vm.step()
+                steps += 1
+        elif command in {"r", "reset"}:
+            vm.reset()
+            steps = 0
+        elif command in {"b", "breakpoint"}:
+            if len(args) == 2 and args[1] == "off":
+                breakpoint = None
+                vm.stderr.write("Breakpoint cleared.\n")
+            elif len(args) == 3:
+                try:
+                    x, y = int(args[1]), int(args[2])
+                except ValueError:
+                    vm.stderr.write("Breakpoint coordinates must be integers.\n")
+                else:
+                    if 0 <= x < W and 0 <= y < H:
+                        breakpoint = (x, y)
+                        vm.stderr.write(f"Breakpoint set at ({x}, {y}).\n")
+                    else:
+                        vm.stderr.write(
+                            f"Coordinates must be within 0..{W - 1}, "
+                            f"0..{H - 1}.\n"
+                        )
+            else:
+                vm.stderr.write("Usage: b x y | b off\n")
+            vm.stderr.flush()
+        elif command in {"q", "quit", "exit"}:
+            break
+        else:
+            vm.stderr.write(
+                "Unknown command. Use s, c, r, b x y, b off, or q.\n"
+            )
+            vm.stderr.flush()
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Run a Befunge-93 program.")
     parser.add_argument("program", type=Path)
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Run the interactive debugger",
+    )
     args = parser.parse_args(argv)
     try:
-        Befunge(args.program.read_text(encoding="ascii")).run()
+        vm = Befunge(args.program.read_text(encoding="ascii"))
+        if args.debug:
+            step_device = "CONIN$" if sys.platform == "win32" else "/dev/tty"
+            with open(step_device, encoding="utf-8") as command_input:
+                run_debugger(vm, command_input)
+        else:
+            vm.run()
+
     except (OSError, UnicodeError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
     return 0
