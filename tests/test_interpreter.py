@@ -1,3 +1,5 @@
+"""Тесты Befunge-93."""
+
 import io
 import random
 
@@ -24,7 +26,7 @@ def test_fixed_playfield_and_padding():
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("x" * (W + 1), "80 chars"),
+        ("x" * (W + 1), "80 characters"),
         ("\n".join(["x"] * (H + 1)), "25 lines"),
         ("é", "ASCII"),
     ],
@@ -35,13 +37,11 @@ def test_invalid_programs_are_rejected(source, message):
 
 
 def test_trailing_newline_does_not_add_a_playfield_row():
-    machine = Befunge("x\n" * H)
-    assert len(machine.field) == H
+    assert len(Befunge("x\n" * H).field) == H
 
 
 def test_ascii_control_characters_remain_playfield_cells():
-    source = '"A\vB",,,@'
-    assert run_program(source)[0] == "B\vA"
+    assert run_program('"A\vB",,,@')[0] == "B\vA"
 
 
 def test_instruction_pointer_wraps_at_edges():
@@ -56,25 +56,17 @@ def test_instruction_pointer_wraps_at_edges():
 
 
 def test_step_limit_stops_infinite_program():
-    with pytest.raises(RuntimeError, match="20 steps"):
+    with pytest.raises(RuntimeError, match="step limit of 20 exceeded"):
         Befunge("v\n^").run(max_steps=20)
 
 
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("23+.@", "5 "),
-        ("32-.@", "1 "),
-        ("23*.@", "6 "),
-        ("0.@", "0 "),
-        (".@", "0 "),
-        ("03-2/.@", "-2 "),
-        ("03-2%.@", "1 "),
-        ("0!.@", "1 "),
-        ("1!.@", "0 "),
-        ("23`.@", "0 "),
-        ("32`.@", "1 "),
-        ("1#2.@", "1 "),
+        ("23+.@", "5 "), ("32-.@", "1 "), ("23*.@", "6 "),
+        ("0.@", "0 "), (".@", "0 "), ("03-2/.@", "-2 "),
+        ("03-2%.@", "1 "), ("0!.@", "1 "), ("1!.@", "0 "),
+        ("23`.@", "0 "), ("32`.@", "1 "), ("1#2.@", "1 "),
         ("a1.@", "1 "),
     ],
 )
@@ -90,37 +82,11 @@ def test_modulo_by_zero_pushes_zero():
     assert run_program("10%.@")[0] == "0 "
 
 
-def test_integer_and_character_input_share_stdin():
-    output, machine = run_program("&~.@", "12\n")
-    assert output == "10 "
-    assert machine.stack == [12]
-
-
-def test_integer_input_leaves_immediately_following_character_unread():
-    assert run_program("&~.@", "12Z")[0] == "90 "
-
-
-def test_eof_character_input_pushes_minus_one():
-    assert run_program("~.@")[0] == "-1 "
-
-
-def test_duplicate_swap_and_discard():
-    assert run_program("5:.@")[0] == "5 "
-    assert run_program("12\\..@")[0] == "1 2 "
-    assert run_program("12$ .@")[0] == "1 "
-
-
-def test_string_mode_outputs_characters():
-    assert run_program('"!olleH",,,,,,@')[0] == "Hello!"
-
-
 @pytest.mark.parametrize(
     ("instruction", "direction"),
     [
-        (">", (1, 0)),
-        ("<", (-1, 0)),
-        ("^", (0, -1)),
-        ("v", (0, 1)),
+        (">", (1, 0)), ("<", (-1, 0)),
+        ("^", (0, -1)), ("v", (0, 1)),
     ],
 )
 def test_direction_instructions(instruction, direction):
@@ -132,10 +98,8 @@ def test_direction_instructions(instruction, direction):
 @pytest.mark.parametrize(
     ("source", "stack", "direction"),
     [
-        ("_", [0], (1, 0)),
-        ("_", [1], (-1, 0)),
-        ("|", [0], (0, 1)),
-        ("|", [1], (0, -1)),
+        ("_", [0], (1, 0)), ("_", [1], (-1, 0)),
+        ("|", [0], (0, 1)), ("|", [1], (0, -1)),
     ],
 )
 def test_conditional_directions(source, stack, direction):
@@ -149,8 +113,7 @@ def test_random_direction_uses_selected_cardinal_direction():
     machine = Befunge("?", rng=random.Random(1))
     machine.step()
     directions = ((1, 0), (-1, 0), (0, -1), (0, 1))
-    expected = directions[random.Random(1).randrange(4)]
-    assert (machine.dx, machine.dy) == expected
+    assert (machine.dx, machine.dy) == directions[random.Random(1).randrange(4)]
 
 
 def test_get_and_put_storage():
@@ -166,6 +129,16 @@ def test_storage_outside_playfield():
     assert machine.field[0][0] == "p"
 
 
+def test_duplicate_swap_and_discard():
+    assert run_program("5:.@")[0] == "5 "
+    assert run_program("12\\..@")[0] == "1 2 "
+    assert run_program("12$ .@")[0] == "1 "
+
+
+def test_string_mode_outputs_characters():
+    assert run_program('"!olleH",,,,,,@')[0] == "Hello!"
+
+
 def test_falsey_streams_are_not_replaced_with_system_streams():
     class FalseyStream(io.StringIO):
         def __bool__(self):
@@ -175,3 +148,4 @@ def test_falsey_streams_are_not_replaced_with_system_streams():
     machine = Befunge("&.@", stdin=FalseyStream("9\n"), stdout=output)
     machine.run()
     assert output.getvalue() == "9 "
+

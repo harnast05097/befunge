@@ -14,9 +14,15 @@
 
 Проект состоит из:
 
-- `befunge.py` - интерпретатор и CLI-интерфейс;
-- `tests/test_befunge.py` - тесты интерпретатора;
-- `tests/test_cli.py` - тесты командной строки;
+- `befunge/` - исходный код проекта;
+  - `__main__.py` - интерфейс командной строки и запуск пакета;
+  - `interpreter.py` - интерпретатор Befunge-93;
+  - `reader.py` - чтение целых чисел и символов;
+  - `debugger.py` - интерактивный отладчик;
+- `tests/test_interpreter.py` - тесты виртуальной машины;
+- `tests/test_reader.py` - тесты ввода;
+- `tests/test_debugger.py` - тесты отладчика;
+- `tests/test_main.py` - тесты точки входа и командной строки;
 - `requirements-dev.txt` - зависимости для тестов.
 
 ## Требования
@@ -29,26 +35,25 @@
 Перейдите в каталог проекта и установите зависимости:
 
 ```powershell
-cd C:\Users\nastya\university\befunge
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt
 ```
 
 ## Запуск программы
 
 ```powershell
-python befunge.py путь.bf
+python -m befunge путь.bf
 ```
 
 Пример запуска файла `test.bf`:
 
 ```powershell
-python befunge.py test.bf
+python -m befunge test.bf
 ```
 
 Для запуска интерактивного отладчика:
 
 ```powershell
-python befunge.py --debug test.bf
+python -m befunge --debug test.bf
 ```
 
 Команды: `s` - шаг, `c` - продолжить, `r` - сбросить состояние, `b x y` -
@@ -63,7 +68,7 @@ python befunge.py --debug test.bf
 Пример ввода и вывода:
 
 ```powershell
-echo Z | python befunge.py test.bf
+echo Z | python -m befunge test.bf
 ```
 
 ## Запуск тестов
